@@ -34,15 +34,8 @@ export function DocumentUpload({ onFilesUploaded, isProcessing }: DocumentUpload
     setIsDragOver(false);
   }, []);
 
-  const processFile = async (file: File): Promise<UploadedFile> => {
-    const id = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
-    const uploadedFile: UploadedFile = {
-      id,
-      file,
-      progress: 0,
-      status: "uploading",
-      documentType: detectDocumentType(file.name),
-    };
+  const processFile = async (uploadedFile: UploadedFile): Promise<UploadedFile> => {
+    const { id } = uploadedFile;
 
     return new Promise((resolve) => {
       let progress = 0;
@@ -50,6 +43,9 @@ export function DocumentUpload({ onFilesUploaded, isProcessing }: DocumentUpload
         progress += Math.random() * 30;
         if (progress >= 100) {
           clearInterval(interval);
+          setFiles((prev) =>
+            prev.map((f) => (f.id === id ? { ...f, progress: 100, status: "uploaded" as const } : f))
+          );
           resolve({ ...uploadedFile, progress: 100, status: "uploaded" });
         } else {
           setFiles((prev) =>
@@ -90,13 +86,7 @@ export function DocumentUpload({ onFilesUploaded, isProcessing }: DocumentUpload
 
     setFiles((prev) => [...prev, ...initialFiles]);
 
-    const processedFiles = await Promise.all(initialFiles.map((f) => processFile(f.file)));
-    setFiles((prev) =>
-      prev.map((f) => {
-        const processed = processedFiles.find((p) => p.id === f.id);
-        return processed || f;
-      })
-    );
+    await Promise.all(initialFiles.map((f) => processFile(f)));
   }, []);
 
   const handleFileInput = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -113,13 +103,7 @@ export function DocumentUpload({ onFilesUploaded, isProcessing }: DocumentUpload
 
     setFiles((prev) => [...prev, ...initialFiles]);
 
-    const processedFiles = await Promise.all(initialFiles.map((f) => processFile(f.file)));
-    setFiles((prev) =>
-      prev.map((f) => {
-        const processed = processedFiles.find((p) => p.id === f.id);
-        return processed || f;
-      })
-    );
+    await Promise.all(initialFiles.map((f) => processFile(f)));
 
     e.target.value = "";
   }, []);
